@@ -25,9 +25,8 @@ gh trust fix | settings | access-review | answer   (remediation PR, admin fixes,
 
 Every decision is saved as evidence (author type, tier, reviewer model, human approver) = SOC 2 CC8.1 / separation of duties.
 
-- Fusion runs through the Copilot CLI (`--engine copilot`, default). Set the exact names with
-  `TRUST_COPILOT_DRAFT_MODEL` (default `copilot-fusion-standard`) and `TRUST_COPILOT_CRITIC_MODEL` (default `copilot-fusion-max`);
-  CLI binary via `TRUST_COPILOT_CMD`. **Confirm names + non-interactive flag with your GitHub expert.**
+- Fusion runs through the Copilot CLI (`--engine copilot`, default): `copilot --model fusion --fusion-tier <tier> -s -p …`.
+  Tiers: `TRUST_FUSION_DRAFT_TIER` (default `standard`) and `TRUST_FUSION_CRITIC_TIER` (default `max`); binary via `TRUST_COPILOT_CMD`.
 - In Actions the gate uses GitHub Models (`--engine models`); `--engine offline` is rule-based. Any engine failure falls back to offline, so the demo never crashes.
 - Risk tiers are path/diff heuristics; authorship comes from commit author, PR author and `Co-authored-by` trailers.
 

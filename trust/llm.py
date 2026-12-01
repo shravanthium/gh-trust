@@ -3,8 +3,8 @@
 copilot : GitHub Copilot CLI with Copilot Fusion (the live-demo path).
           Command is configurable because CLI flags may differ by version:
             TRUST_COPILOT_CMD   default: copilot
-            TRUST_COPILOT_DRAFT_MODEL  default: copilot-fusion-standard (cheap, fast)
-            TRUST_COPILOT_CRITIC_MODEL default: copilot-fusion-max (Fusion may run Critique internally)
+            TRUST_FUSION_DRAFT_TIER    default: standard  (cheap, fast)
+            TRUST_FUSION_CRITIC_TIER   default: max       (Fusion may run Cascade/Critique internally)
 models  : GitHub Models REST API, two models wired as a Fusion-style Cascade + Critique.
 offline : no model; deterministic rules. Demo safety net.
 """
@@ -45,19 +45,29 @@ def models_chat(model, system, user):
     return _extract_json(data["choices"][0]["message"]["content"])
 
 
-COPILOT_DRAFT = os.environ.get("TRUST_COPILOT_DRAFT_MODEL", "copilot-fusion-standard")
-COPILOT_CRITIC = os.environ.get("TRUST_COPILOT_CRITIC_MODEL", "copilot-fusion-max")
+FUSION_DRAFT_TIER = os.environ.get("TRUST_FUSION_DRAFT_TIER", "standard")
+FUSION_CRITIC_TIER = os.environ.get("TRUST_FUSION_CRITIC_TIER", "max")
+COPILOT_DRAFT = f"Copilot Fusion {FUSION_DRAFT_TIER.title()}"
+COPILOT_CRITIC = f"Copilot Fusion {FUSION_CRITIC_TIER.title()}"
 
 
 def copilot_chat(system, user, role="draft"):
+    """Copilot CLI, non-interactive, with Copilot Fusion at the given effort tier:
+    copilot --model fusion --fusion-tier <standard|high|max> -s -p PROMPT"""
     cmd = shlex.split(os.environ.get("TRUST_COPILOT_CMD", "copilot"))
-    model = COPILOT_DRAFT if role == "draft" else COPILOT_CRITIC
-    prompt = f"{system}\n\n{user}\n\nReturn ONLY the JSON object, no prose, no code fences. Do not run tools."
-    full = cmd + (["--model", model] if model else []) + ["-p", prompt]
-    p = subprocess.run(full, capture_output=True, text=True, timeout=600)
-    if p.returncode != 0:
-        raise RuntimeError(f"Copilot CLI failed ({' '.join(full[:3])} ...): {p.stderr.strip()[:400]}")
-    return _extract_json(p.stdout)
+    tier = FUSION_DRAFT_TIER if role == "draft" else FUSION_CRITIC_TIER
+    prompt = f"{system}\n\n{user}\n\nReturn ONLY the JSON object, no prose, no code fences. Do not run tools or edit files."
+    base = cmd + ["--model", "fusion", "--fusion-tier", tier]
+    attempts = [base + ["-s", "--no-ask-user", "-p", prompt], base + ["-s", "-p", prompt], base + ["-p", prompt]]
+    err = ""
+    for full in attempts:
+        p = subprocess.run(full, capture_output=True, text=True, timeout=600)
+        if p.returncode == 0:
+            return _extract_json(p.stdout)
+        err = (p.stderr or p.stdout).strip()
+        if not re.search(r"unknown|unrecognized|invalid (option|argument)", err, re.I):
+            break  # a real error, not a flag mismatch
+    raise RuntimeError(f"Copilot CLI (fusion {tier}) failed: {err[:600]}")
 
 
 def chat(engine, role, system, user):

@@ -16,9 +16,9 @@ else
   export TRUST_COPILOT_CMD="$GT_HOME/.tools/node_modules/.bin/copilot"
 fi
 
-# 3) Fusion effort levels (replace with the exact names from `copilot` → /model)
-export TRUST_COPILOT_DRAFT_MODEL="${TRUST_COPILOT_DRAFT_MODEL:-copilot-fusion-standard}"
-export TRUST_COPILOT_CRITIC_MODEL="${TRUST_COPILOT_CRITIC_MODEL:-copilot-fusion-max}"
+# 3) Copilot Fusion effort tiers (copilot --model fusion --fusion-tier standard|high|max)
+export TRUST_FUSION_DRAFT_TIER="${TRUST_FUSION_DRAFT_TIER:-standard}"
+export TRUST_FUSION_CRITIC_TIER="${TRUST_FUSION_CRITIC_TIER:-max}"
 
 # 4) Run gh trust without installing the extension: `trust <command>`
 alias trust="$GT_HOME/gh-trust"
@@ -26,5 +26,5 @@ alias trust="$GT_HOME/gh-trust"
 echo "✅ gh trust env ready"
 echo "   python  : $(command -v python)"
 echo "   copilot : $TRUST_COPILOT_CMD"
-echo "   fusion  : draft=$TRUST_COPILOT_DRAFT_MODEL  critic=$TRUST_COPILOT_CRITIC_MODEL"
+echo "   fusion  : low/medium risk=$TRUST_FUSION_DRAFT_TIER  high risk=$TRUST_FUSION_CRITIC_TIER"
 echo "   usage   : trust provenance --repo dotnet/runtime"

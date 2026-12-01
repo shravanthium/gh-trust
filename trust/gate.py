@@ -63,8 +63,10 @@ def fusion_review(engine, tier, p, files, reasons):
     try:
         out = llm.chat(engine, role, REVIEW_SYS, user)
     except Exception as e:
-        print(f"⚠️  {engine} review failed ({str(e)[:160]}); using offline rules.")
-        return offline_review(files, reasons), "rules (offline fallback)"
+        print(f"⚠️  {engine} review failed ({str(e)[:400]}); using offline rules.")
+        r = offline_review(files, reasons)
+        r["engine_error"] = str(e)[:1000]
+        return r, "rules (offline fallback)"
     model = ((llm.COPILOT_CRITIC if role == "critic" else llm.COPILOT_DRAFT) if engine == "copilot"
              else (llm.STRONG if role == "critic" else llm.CHEAP))
     return out, model
