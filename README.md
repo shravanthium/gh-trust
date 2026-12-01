@@ -40,6 +40,31 @@ source dev-env.sh      # .venv + local Copilot CLI, nothing global
 trust --help
 ```
 
+## Use it as a GitHub Action
+Gate every pull request, with no install:
+```yaml
+name: gh trust
+on:
+  pull_request:
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+  models: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: shravanthium/gh-trust@v1
+        with:
+          copilot-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}   # optional: review with Copilot Fusion
+```
+Then make `gh-trust/risk-gate` a required status check in branch protection. Without `copilot-token`, reviews use GitHub Models.
+Other commands: `command: scan` (SOC 2 scorecard issue) and `command: provenance`. Outputs: `tier`, `allowed`.
+
 ## Continuous use in a repo
 - `templates/trust-workflow.yml`: scorecard issue + Trust Center + signed evidence on every merge and weekly.
 - `templates/gate-workflow.yml`: risk gate on every PR and review. Make `gh-trust/risk-gate` a required check (`gh trust settings`).

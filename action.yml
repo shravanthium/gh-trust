@@ -1,0 +1,98 @@
+name: "gh trust: AI PR Risk Gate"
+description: "Risk-tiered Copilot Fusion review for AI-written PRs. Blocks risky merges until a human approves, with SOC 2 evidence."
+author: "shravanthium"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  command:
+    description: "gate (review a pull request), scan (SOC 2 scorecard issue) or provenance (who wrote recent changes)"
+    default: "gate"
+  pr-number:
+    description: "Pull request number for the gate. Defaults to the PR that triggered the workflow."
+    default: ${{ github.event.pull_request.number }}
+  repo:
+    description: "owner/name to check. Defaults to this repository."
+    default: ${{ github.repository }}
+  engine:
+    description: "auto (Copilot Fusion if copilot-token is set, else GitHub Models), copilot, models or offline"
+    default: "auto"
+  copilot-token:
+    description: "Optional token with Copilot access. When set, reviews run on Copilot Fusion through the Copilot CLI."
+    default: ""
+  fusion-draft-tier:
+    description: "Fusion tier for low and medium risk"
+    default: "standard"
+  fusion-critic-tier:
+    description: "Fusion tier for high risk (steps down if your plan doesn't allow it)"
+    default: "max"
+  enforce:
+    description: "Post the PR comment and the gh-trust/risk-gate commit status"
+    default: "true"
+  fail-on-block:
+    description: "Also fail this job when the gate blocks the merge"
+    default: "false"
+  github-token:
+    description: "Token for the GitHub API"
+    default: ${{ github.token }}
+
+outputs:
+  tier:
+    description: "Risk tier of the pull request: low, medium or high"
+    value: ${{ steps.run.outputs.tier }}
+  allowed:
+    description: "true if the pull request can merge"
+    value: ${{ steps.run.outputs.allowed }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Copilot CLI
+      if: ${{ inputs.copilot-token != '' && (inputs.engine == 'auto' || inputs.engine == 'copilot') }}
+      shell: bash
+      run: npm install -g @github/copilot >/dev/null 2>&1
+
+    - name: Run gh trust
+      id: run
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        COPILOT_GITHUB_TOKEN: ${{ inputs.copilot-token }}
+        TRUST_FUSION_DRAFT_TIER: ${{ inputs.fusion-draft-tier }}
+        TRUST_FUSION_CRITIC_TIER: ${{ inputs.fusion-critic-tier }}
+        IN_COMMAND: ${{ inputs.command }}
+        IN_PR: ${{ inputs.pr-number }}
+        IN_REPO: ${{ inputs.repo }}
+        IN_ENGINE: ${{ inputs.engine }}
+        IN_ENFORCE: ${{ inputs.enforce }}
+        IN_FAIL: ${{ inputs.fail-on-block }}
+      run: |
+        TOOL="$GITHUB_ACTION_PATH/gh-trust"
+        ENGINE="$IN_ENGINE"
+        if [ "$ENGINE" = "auto" ]; then
+          if [ -n "$COPILOT_GITHUB_TOKEN" ]; then ENGINE=copilot; else ENGINE=models; fi
+        fi
+        case "$IN_COMMAND" in
+          gate)
+            if [ -z "$IN_PR" ]; then echo "::error::No pull request number. Run on pull_request events or set pr-number."; exit 1; fi
+            ARGS=(gate "$IN_PR" --repo "$IN_REPO" --engine "$ENGINE")
+            [ "$IN_ENFORCE" = "true" ] && ARGS+=(--enforce)
+            python3 "$TOOL" "${ARGS[@]}"
+            python3 - <<'PY'
+        import json, os, glob
+        f = sorted(glob.glob("evidence/gate_*.json"), key=os.path.getmtime)[-1]
+        d = json.load(open(f))
+        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            out.write(f"tier={d['tier']}\nallowed={str(d['allowed']).lower()}\n")
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s:
+            s.write(f"### gh trust: {d['tier']} risk, {'can merge' if d['allowed'] else 'merge blocked'}\n")
+        PY
+            if [ "$IN_FAIL" = "true" ] && grep -q '^allowed=false' "$GITHUB_OUTPUT"; then
+              echo "::error::gh trust blocked this merge"; exit 1
+            fi
+            ;;
+          scan) python3 "$TOOL" scan --repo "$IN_REPO" --issue ;;
+          provenance) python3 "$TOOL" provenance --repo "$IN_REPO" --commits 150 ;;
+          *) echo "::error::Unknown command '$IN_COMMAND' (use gate, scan or provenance)"; exit 1 ;;
+        esac
