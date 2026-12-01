@@ -80,6 +80,10 @@ def run(repo, n=150, path=None, reviews=True, max_lookups=30):
         ai = c["kind"] in ("ai-agent", "ai-assisted")
         if ai and c["tier"] == "high":
             c["review"] = "not-checked"
+            if reviews and not c["pr"] and lookups < max_lookups:  # find the PR from the commit
+                s, prs = ghapi.api(f"repos/{repo}/commits/{c['sha']}/pulls")
+                if s == 200 and prs:
+                    c["pr"] = prs[0].get("number")
             if reviews and c["pr"] and lookups < max_lookups:
                 lookups += 1
                 c["review"], c["approvers"], _ = check_review(repo, c["pr"])
