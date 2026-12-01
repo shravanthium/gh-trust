@@ -1,15 +1,16 @@
-"""gh trust: compliance that lives inside GitHub.
+"""gh trust: prove an accountable human owned every risky AI-written change.
 
   gh trust provenance [--repo o/r]        who/what wrote each change, risk, human approval (any repo)
   gh trust gate PR [--enforce]            risk-tiered Copilot Fusion review; blocks risky merges
   gh trust scan [--issue] [--json]        live SOC 2 scorecard (+ scorecard issue)
-  gh trust answer FILE [--engine ...]     fill a security questionnaire from evidence
   gh trust fix [--dry-run]                agent PR for code-level gaps
   gh trust settings                       admin fixes, after you type 'yes'
-  gh trust access-review                  open this quarter's access review issue
   gh trust publish [--out DIR]            build the public Trust Center page
+Experimental (outside the core, may be removed):
+  gh trust answer FILE [--engine ...]     fill a security questionnaire from evidence
+  gh trust access-review                  open this quarter's access review issue
 Every command takes --repo owner/name (default: the repo you are in).
-Offline demo: AUDIT_FIXTURE=tests/offline_fixture.json gh trust scan --repo demo/acme-booking-api
+Try it offline: AUDIT_FIXTURE=tests/offline_fixture.json gh trust scan --repo demo/acme-booking-api
 """
 import argparse
 import json

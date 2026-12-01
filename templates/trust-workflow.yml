@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install gh trust
-        run: gh extension install __EXT_REPO__
+        run: gh extension install shravanthium/gh-trust
       - name: Scan controls, update scorecard issue
         run: gh trust scan --repo "${{ github.repository }}" --issue
       - name: Build Trust Center

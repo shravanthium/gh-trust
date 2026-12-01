@@ -6,6 +6,8 @@ AI agents now open a large share of pull requests. SOC 2 and every enterprise cu
 *was each change to production reviewed by an accountable human?* Agentic development quietly breaks that.
 `gh trust` puts the answer back, inside GitHub, using Copilot Fusion to spend review effort where the risk is.
 
+**Website:** [shravanthium.com/gh-trust](https://shravanthium.com/gh-trust/) · **Marketplace:** `uses: shravanthium/gh-trust@v1`
+
 ```
 gh extension install shravanthium/gh-trust
 
@@ -13,7 +15,8 @@ gh trust provenance --repo owner/name      who/what wrote each change, how risky
 gh trust gate 42 --enforce                  risk-tiered Copilot Fusion review; blocks risky merges until a human approves
 gh trust scan --issue                       SOC 2 scorecard incl. change-history exceptions
 gh trust publish                            Trust Center on GitHub Pages, evidence signed with artifact attestations
-gh trust fix | settings | access-review | answer   (remediation PR, admin fixes, access review, questionnaires)
+gh trust fix | settings                     remediation PR for code gaps; admin fixes after you type yes
+gh trust answer | access-review            experimental: questionnaires, quarterly access review
 ```
 
 ## How Copilot Fusion is used
@@ -21,13 +24,13 @@ gh trust fix | settings | access-review | answer   (remediation PR, admin fixes,
 |---|---|---|
 | 🟢 Low: docs, tests | **Fusion Standard**: quick, cheap | can merge |
 | 🟡 Medium: source, dependencies | **Fusion Standard** | + 1 human approval |
-| 🔴 High: auth, crypto, payments, CI workflows, infra, migrations, secrets | **Fusion Max**: deep critique | + 1 independent human approval; blocked until then |
+| 🔴 High: auth, crypto, payments, CI workflows, infra, migrations, secrets | **Highest Fusion tier your plan allows** (Max → High → Standard) | + 1 independent human approval; blocked until then |
 
 Every decision is saved as evidence (author type, tier, reviewer model, human approver) = SOC 2 CC8.1 / separation of duties.
 
 - Fusion runs through the Copilot CLI (`--engine copilot`, default): `copilot --model fusion --fusion-tier <tier> -s -p …`.
   Tiers: `TRUST_FUSION_DRAFT_TIER` (default `standard`) and `TRUST_FUSION_CRITIC_TIER` (default `max`); binary via `TRUST_COPILOT_CMD`.
-- In Actions the gate uses GitHub Models (`--engine models`); `--engine offline` is rule-based. Any engine failure falls back to offline, so the demo never crashes.
+- In GitHub Actions, the action uses Copilot Fusion when you pass `copilot-token`, otherwise GitHub Models. `--engine offline` is rule-based. If any AI engine fails, gh trust falls back to the rules, so a gate never errors out.
 - Risk tiers are path/diff heuristics; authorship comes from commit author, PR author and `Co-authored-by` trailers.
 
 ## Install
@@ -67,7 +70,7 @@ Other commands: `command: scan` (SOC 2 scorecard issue) and `command: provenance
 
 ## Continuous use in a repo
 - `templates/trust-workflow.yml`: scorecard issue + Trust Center + signed evidence on every merge and weekly.
-- `templates/gate-workflow.yml`: risk gate on every PR and review. Make `gh-trust/risk-gate` a required check (`gh trust settings`).
+- `templates/gate-workflow.yml`: risk gate on every PR and review (same as the action example above). Make `gh-trust/risk-gate` a required check (`gh trust settings`).
 - `.github/skills/gh-trust/SKILL.md`: Agent Skill so Copilot (or any agent) can run the workflow for you.
 
 _SOC 2 mapping is indicative (AICPA TSC 2017), not an auditor's opinion._
@@ -75,3 +78,6 @@ _SOC 2 mapping is indicative (AICPA TSC 2017), not an auditor's opinion._
 
 ## Roadmap and contributing
 Why gh trust exists, what it will and won't become: [ROADMAP.md](ROADMAP.md). Rules for people and AI agents: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+
+## License
+MIT. Fonts in `docs/fonts/` are under the SIL Open Font License 1.1. Security issues: see [SECURITY.md](SECURITY.md).

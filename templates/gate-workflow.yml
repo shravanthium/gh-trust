@@ -13,14 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write   # comment
-      issues: write          # comment
+      pull-requests: write   # PR comment
+      issues: write          # PR comment
       statuses: write        # gh-trust/risk-gate status
-      models: read           # GitHub Models in CI (Copilot Fusion runs from the CLI)
-    env:
-      GH_TOKEN: ${{ github.token }}
+      models: read           # GitHub Models when no Copilot token is set
     steps:
-      - name: Install gh trust
-        run: gh extension install __EXT_REPO__
-      - name: Risk-tiered review
-        run: gh trust gate ${{ github.event.pull_request.number }} --repo "${{ github.repository }}" --engine models --enforce
+      - uses: shravanthium/gh-trust@v1
+        with:
+          copilot-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}   # optional: review with Copilot Fusion

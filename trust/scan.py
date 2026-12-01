@@ -101,21 +101,3 @@ def post_issue(rep):
         return f"updated issue #{existing}"
     url = ghapi.gh("issue", "create", "-R", repo, "--title", title, "--body-file", body, "--label", LABEL)
     return f"created {url}"
-
-
-def _unused_main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", required=True, help="owner/name")
-    ap.add_argument("--issue", action="store_true", help="post/update the scorecard issue")
-    ap.add_argument("--json", action="store_true", help="print JSON instead of Markdown")
-    a = ap.parse_args()
-    rep = run(a.repo)
-    base = save_evidence(rep)
-    print(json.dumps(rep, indent=2) if a.json else to_markdown(rep))
-    print(f"\n📁 Evidence saved: {base}.json / .md")
-    if a.issue:
-        print("📝", post_issue(rep))
-
-
-if __name__ == "__main__":
-    main()

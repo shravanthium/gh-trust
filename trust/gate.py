@@ -101,7 +101,7 @@ def to_markdown(d):
     tier = {"low": "🟢 LOW", "medium": "🟡 MEDIUM", "high": "🔴 HIGH"}[d["tier"]]
     status = "✅ **Can merge**" if d["allowed"] else "⛔ **Merge blocked**: " + "; ".join(d["blockers"])
     lines = [MARKER, f"## 🛡️ gh trust risk gate: {tier}", "",
-             f"| | |", "|---|---|",
+             "| | |", "|---|---|",
              f"| Author | {who} (@{d['author']}) |",
              f"| Why this tier | {'; '.join(d['reasons']) or 'docs/tests only'} |",
              f"| Review | **{d['review_model']}**: {d['review'].get('summary', '')} |",
