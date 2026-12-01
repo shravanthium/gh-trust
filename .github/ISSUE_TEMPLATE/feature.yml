@@ -1,0 +1,38 @@
+name: Feature
+description: Propose something that strengthens provenance, the gate or evidence
+title: "<Verb> ..."
+labels: ["type: feature", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "gh trust exists to prove that an accountable human owned every risky AI-written change. Read [ROADMAP.md](../blob/main/ROADMAP.md) first."
+  - type: dropdown
+    id: pillar
+    attributes:
+      label: Which pillar does this strengthen?
+      options: ["Provenance (who or what wrote it)", "Gate (risk-matched review and human sign-off)", "Evidence (signed, verifiable proof)"]
+    validations: {required: true}
+  - type: textarea
+    id: filter
+    attributes:
+      label: How does it help prove an accountable human owned a risky AI-written change?
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should happen
+      description: Commands, inputs, outputs, evidence written.
+    validations: {required: true}
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This is not generic security scanning, a dashboard, or a GRC feature (see "Not doing" in ROADMAP.md)
+          required: true
+        - label: If an AI agent wrote this issue, I say which one below
+  - type: input
+    id: agent
+    attributes:
+      label: Written by an AI agent? Which one?
+      placeholder: "No / Copilot coding agent / Claude / ..."

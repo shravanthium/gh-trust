@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/shravanthium/gh-trust/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Read the roadmap first
+    url: https://github.com/shravanthium/gh-trust/blob/main/ROADMAP.md
+    about: What gh trust is for, and what it will not become.

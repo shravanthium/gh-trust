@@ -72,3 +72,6 @@ Other commands: `command: scan` (SOC 2 scorecard issue) and `command: provenance
 
 _SOC 2 mapping is indicative (AICPA TSC 2017), not an auditor's opinion._
 
+
+## Roadmap and contributing
+Why gh trust exists, what it will and won't become: [ROADMAP.md](ROADMAP.md). Rules for people and AI agents: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
