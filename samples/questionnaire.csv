@@ -1,0 +1,16 @@
+id,question
+1,Do you enforce multi-factor authentication (MFA) for all personnel with access to source code?
+2,Are all code changes peer-reviewed before deployment to production?
+3,Are direct commits to production branches prevented?
+4,Do you have a documented change management policy?
+5,Do you scan source code for hard-coded secrets or credentials?
+6,How do you identify vulnerabilities in third-party and open-source dependencies?
+7,What is your SLA for patching critical vulnerabilities?
+8,Is access to production systems and repositories granted on a least privilege basis?
+9,How often are user access reviews performed?
+10,Are CI/CD pipeline credentials and tokens restricted?
+11,Do you maintain an audit trail of all changes to source code?
+12,Do you have a documented incident response plan?
+13,Are code owners defined for critical components?
+14,Is compliance evidence collected continuously or only at audit time?
+15,Can you share a current SOC 2 Type II report?

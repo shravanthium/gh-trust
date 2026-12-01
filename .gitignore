@@ -1,0 +1,11 @@
+evidence/
+_site/
+*.xlsx
+__pycache__/
+.DS_Store
+acme-booking-api/
+.venv/
+.tools/
+DEMO.md
+setup_demo.sh
+evidence/

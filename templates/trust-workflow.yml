@@ -1,0 +1,49 @@
+name: gh trust
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 3 * * 1"   # Mondays 09:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gh-trust
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write        # scorecard issue
+      id-token: write      # sign evidence
+      attestations: write  # sign evidence
+      pages: write         # Trust Center
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      # TRUST_TOKEN: fine-grained PAT with Administration:read, Contents:read, Issues:write.
+      # Without it, admin-only controls show as "Not assessed".
+      GH_TOKEN: ${{ secrets.TRUST_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gh trust
+        run: gh extension install __EXT_REPO__
+      - name: Scan controls, update scorecard issue
+        run: gh trust scan --repo "${{ github.repository }}" --issue
+      - name: Build Trust Center
+        run: gh trust publish --repo "${{ github.repository }}" --out _site
+      - name: Sign evidence (artifact attestation)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: _site/evidence/latest.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

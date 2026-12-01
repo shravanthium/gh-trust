@@ -1,0 +1,26 @@
+name: gh trust risk gate
+
+on:
+  pull_request:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # comment
+      issues: write          # comment
+      statuses: write        # gh-trust/risk-gate status
+      models: read           # GitHub Models in CI (Copilot Fusion runs from the CLI)
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install gh trust
+        run: gh extension install __EXT_REPO__
+      - name: Risk-tiered review
+        run: gh trust gate ${{ github.event.pull_request.number }} --repo "${{ github.repository }}" --engine models --enforce
