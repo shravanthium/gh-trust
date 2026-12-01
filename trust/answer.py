@@ -186,7 +186,7 @@ def with_models(engine, questions, rep, policies):
     out = []
     for q in questions:
         d, r = drafts.get(q["id"], {}), reviews.get(q["id"], {})
-        model = (f"{llm.COPILOT_DRAFT} → critic {llm.COPILOT_CRITIC}" if engine == "copilot" else
+        model = (f"{llm.tier_label('draft')} → critic {llm.tier_label('critic')}" if engine == "copilot" else
                  f"{llm.STRONG if d.get('escalated') else llm.CHEAP} → critic {llm.STRONG}")
         out.append(dict(q, draft=d.get("answer", ""), final=r.get("final_answer") or d.get("answer", ""),
                         evidence=d.get("evidence_ids", []), verdict=r.get("verdict", "NEEDS HUMAN"),

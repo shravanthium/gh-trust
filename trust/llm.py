@@ -51,23 +51,38 @@ COPILOT_DRAFT = f"Copilot Fusion {FUSION_DRAFT_TIER.title()}"
 COPILOT_CRITIC = f"Copilot Fusion {FUSION_CRITIC_TIER.title()}"
 
 
+TIERS = ["max", "high", "standard"]
+LAST_TIER_USED = {}
+
+
 def copilot_chat(system, user, role="draft"):
     """Copilot CLI, non-interactive, with Copilot Fusion at the given effort tier:
-    copilot --model fusion --fusion-tier <standard|high|max> -s -p PROMPT"""
+    copilot --model fusion --fusion-tier <standard|high|max> -s -p PROMPT
+    If a tier isn't enabled on the user's plan, step down to the next one and record it."""
     cmd = shlex.split(os.environ.get("TRUST_COPILOT_CMD", "copilot"))
-    tier = FUSION_DRAFT_TIER if role == "draft" else FUSION_CRITIC_TIER
+    want = FUSION_DRAFT_TIER if role == "draft" else FUSION_CRITIC_TIER
+    tiers = TIERS[TIERS.index(want):] if want in TIERS else [want]
     prompt = f"{system}\n\n{user}\n\nReturn ONLY the JSON object, no prose, no code fences. Do not run tools or edit files."
-    base = cmd + ["--model", "fusion", "--fusion-tier", tier]
-    attempts = [base + ["-s", "--no-ask-user", "-p", prompt], base + ["-s", "-p", prompt], base + ["-p", prompt]]
     err = ""
-    for full in attempts:
-        p = subprocess.run(full, capture_output=True, text=True, timeout=600)
-        if p.returncode == 0:
-            return _extract_json(p.stdout)
-        err = (p.stderr or p.stdout).strip()
-        if not re.search(r"unknown|unrecognized|invalid (option|argument)", err, re.I):
-            break  # a real error, not a flag mismatch
-    raise RuntimeError(f"Copilot CLI (fusion {tier}) failed: {err[:600]}")
+    for tier in tiers:
+        base = cmd + ["--model", "fusion", "--fusion-tier", tier]
+        for full in (base + ["-s", "--no-ask-user", "-p", prompt], base + ["-s", "-p", prompt], base + ["-p", prompt]):
+            p = subprocess.run(full, capture_output=True, text=True, timeout=600)
+            if p.returncode == 0:
+                LAST_TIER_USED[role] = tier
+                return _extract_json(p.stdout)
+            err = (p.stderr or p.stdout).strip()
+            if not re.search(r"unknown|unrecognized|invalid (option|argument)", err, re.I):
+                break  # not a flag problem
+        if not re.search(r"not available|disabled|not enabled|choose an enabled", err, re.I):
+            break  # a real error, not a plan/tier problem
+        print(f"ℹ️  Fusion {tier.title()} isn't enabled on this Copilot plan; trying the next tier.")
+    raise RuntimeError(f"Copilot CLI (fusion) failed: {err[:600]}")
+
+
+def tier_label(role):
+    t = LAST_TIER_USED.get(role) or (FUSION_DRAFT_TIER if role == "draft" else FUSION_CRITIC_TIER)
+    return f"Copilot Fusion {t.title()}"
 
 
 def chat(engine, role, system, user):

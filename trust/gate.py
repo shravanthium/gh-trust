@@ -67,7 +67,7 @@ def fusion_review(engine, tier, p, files, reasons):
         r = offline_review(files, reasons)
         r["engine_error"] = str(e)[:1000]
         return r, "rules (offline fallback)"
-    model = ((llm.COPILOT_CRITIC if role == "critic" else llm.COPILOT_DRAFT) if engine == "copilot"
+    model = (llm.tier_label(role) if engine == "copilot"
              else (llm.STRONG if role == "critic" else llm.CHEAP))
     return out, model
 
