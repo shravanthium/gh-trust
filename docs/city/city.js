@@ -204,6 +204,7 @@ let sweepT = -1, built = false;
 function screen(b, t) {
   b.screened = true; b.label.visible = true; let delay = .15;
   b.floors.forEach(fl => {if (!fl.risk) return; T.risky++;
+    if (fl.signed && fl.lvl === 'code') {T.signed++; return;} // ordinary reviewed code: no band, keeps the city readable
     const m = new THREE.Mesh(cornerGeo, fl.signed ? M.gold : M.red); m.position.set(b.x, fl.n + 1.5, b.z); m.castShadow = true; m.scale.y = .01; scene.add(m); fl.corner = m; fx.push({o: m, t: 0, dur: .35, grow: true});
     if (fl.signed) T.signed++; else {T.open++; b.open++; fl.flag = addFlag(b, fl.n + 1.5); summon(b, fl, delay += .5);
       event(`<b style="color:var(--red)">⚑ Flagged</b> · <span class="mono">${esc(fl.file)}</span> ${prRef(fl)}: ${esc(fl.why || '').toLowerCase()}`, 'bad');}});
@@ -267,9 +268,9 @@ function open(b, fIdx) {
   panel.innerHTML = `<button class="close" aria-label="Close">✕</button><h2 class="mono">${esc(b.path)}</h2>
   <div class="split"><div style="width:${ai}%;background:var(--glass)"></div><div style="flex:1;background:#8d9199"></div></div>
   <div style="font-size:12px;color:var(--body)">${ai}% of ${n} changes written with an AI agent${b.trimmed ? ` · showing the latest ${n - (b.floors.filter(f => f.live).length)} of ${n + b.trimmed}` : ''}</div>${verdict}
-  <div class="row"><span>Changes (floors)</span><span>${n}</span></div><div class="row"><span>Risky changes</span><span>${risky.length}</span></div>
+  <div class="row"><span>Changes (floors)</span><span>${n}</span></div><div class="row"><span>Need a human</span><span>${risky.length}</span></div>
   ${risky.length ? `<div class="row"><span>SOC 2 CC8.1 change control</span><span style="color:${!b.screened ? 'var(--body)' : b.open ? 'var(--red)' : 'var(--green)'}">${!b.screened ? '–' : b.open ? 'gap' : 'evidence complete'}</span></div>` : ''}
-  ${b.screened && risky.length ? `<h3>Risky changes</h3>` + risky.slice().reverse().slice(0, 15).map(f => `<div class="floor" ${f.n === fIdx ? 'style="background:#21262d;margin:0 -8px;padding:8px"' : ''}>
+  ${b.screened && risky.length ? `<h3>Changes that need a human</h3>` + risky.slice().reverse().slice(0, 15).map(f => `<div class="floor" ${f.n === fIdx ? 'style="background:#21262d;margin:0 -8px;padding:8px"' : ''}>
     <b>Floor ${f.n + 1}</b> · ${link(f)} <span class="pill ${f.signed ? 'ok' : 'bad'}">${f.signed ? 'signed' : f.open ? 'open, unapproved' : 'flagged'}</span><br>
     <span class="path mono">${esc(f.file)}</span><br><span style="color:var(--body)">Written by</span> ${esc(f.author)}${f.ai ? ' (AI)' : ''}<br>
     ${f.signed ? `<span style="color:var(--body)">Signed by</span> ${esc(f.by)}${f.sim ? ' (simulated)' : ''}` : `<span style="color:var(--red)">${esc(f.why || 'Waiting for a human reviewer')}</span>`}</div>`).join('') : ''}`;
@@ -364,5 +365,8 @@ function frame() {
 }
 frame();
 addEventListener('resize', () => {camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);});
-window.__city = {B, T, agents, people, cam: (a, b, c, d, e, f) => {controls.autoRotate = false; camera.position.set(a, b, c); controls.target.set(d, e, f); controls.update();}};
+function focus(path) {const b = B.find(x => x.path === path) || B.find(x => x.path.endsWith(path)); if (!b) return false;
+  controls.autoRotate = false; follow = null; controls.target.set(b.x, Math.min(b.top, 30) / 2, b.z);
+  camera.position.set(b.x + 14, Math.min(b.top, 30) / 2 + 12, b.z + 24); open(b, -1); return true;}
+window.__city = {B, T, agents, people, focus, cam: (a, b, c, d, e, f) => {controls.autoRotate = false; camera.position.set(a, b, c); controls.target.set(d, e, f); controls.update();}};
 }

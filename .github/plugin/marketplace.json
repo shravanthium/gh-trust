@@ -1,0 +1,19 @@
+{
+  "name": "gh-trust",
+  "metadata": {
+    "description": "gh trust plugins for GitHub Copilot: see who signed for the AI.",
+    "version": "1.1.0"
+  },
+  "owner": {
+    "name": "Shravanthi",
+    "url": "https://github.com/shravanthium"
+  },
+  "plugins": [
+    {
+      "name": "repo-city",
+      "source": "copilot/repo-city",
+      "description": "Your repository as a voxel city in the Copilot app: folders are buildings, changes are floors, glass marks AI-written changes and red flags mark changes that needed a human but have no independent approval. Ask Copilot why a pull request is blocked.",
+      "version": "1.1.0"
+    }
+  ]
+}

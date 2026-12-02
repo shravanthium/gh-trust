@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "repo-city",
+  "description": "gh trust Repo City: see who signed for the AI. Your repository as a voxel city where folders are buildings, changes are floors, glass marks AI-written changes and red flags mark changes that needed a human but have no independent approval. Ask Copilot why a pull request is blocked.",
+  "version": "1.1.0",
+  "author": {
+    "name": "Shravanthi",
+    "url": "https://github.com/shravanthium"
+  },
+  "homepage": "https://shravanthium.com/gh-trust/",
+  "repository": "https://github.com/shravanthium/gh-trust",
+  "license": "MIT",
+  "keywords": ["canvas", "provenance", "ai-governance", "code-review", "compliance", "soc2", "visualization", "gh-trust"],
+  "extensions": {
+    "com.github.copilot": {
+      "logo": "assets/preview.png"
+    }
+  }
+}

@@ -3,42 +3,48 @@
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-/* ---------- risk rules (mirrors trust/risk.py) ---------- */
-const B_ = '(^|[\\/._-])', E_ = '([\\/._-]|$)';
-const HIGH = [
-  /^\.github\/workflows\//,
-  new RegExp(B_ + '(auth|authn|authz|authentication|authorization|crypto|cryptography|security|secrets?|iam|oauth2?|saml|jwt|permissions?)' + E_, 'i'),
-  new RegExp(B_ + '(payments?|billing|checkout|invoices?|webhooks?)' + E_, 'i'),
-  /^(infra|infrastructure|terraform|deploy|deployment|k8s|kubernetes|helm|charts|ops)\//i,
-  /(^|\/)migrations?\//i,
-  /(^|\/)CODEOWNERS$/,
-  /(^|\/)(prod|production)[^/]*\.(ya?ml|json|tf|env|ini|toml)$/i,
-  /(^|\/)\.env(\.|$)/,
+/* ---------- risk rules: a line-for-line port of trust/risk.py ---------- */
+const HIGH_PATHS = [
+  [/(^|\/)\.github\/workflows\//i, 'CI/CD workflow'],
+  [/(^|\/)(auth|authn|authz|oauth|login|sso|jwt|crypto|cryptography|security|secrets?|iam|rbac)(\/|[._-])/i, 'auth / security code'],
+  [/(payment|billing|checkout|stripe|invoice|webhook)/i, 'payments / webhooks'],
+  [/(^|\/)(terraform|infra|deploy|helm|k8s|kubernetes)(\/|$)|\.tf$|(^|\/)Dockerfile/i, 'infrastructure / deploy'],
+  [/(^|\/)migrations?\//i, 'database migration'],
+  [/(^|\/)CODEOWNERS$|(^|\/)\.github\/dependabot\.ya?ml$/i, 'governance config'],
+  [/\.env(\.|$)|(^|\/)config\/(prod|production)/i, 'production config'],
 ];
-const MEDIUM = [/(^|\/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|Pipfile(\.lock)?|poetry\.lock|pyproject\.toml|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|composer\.(json|lock)|Directory\.Packages\.props|packages\.lock\.json|global\.json|pom\.xml|build\.gradle(\.kts)?|Dockerfile)$/];
-const LOW = [/^docs?\//i, /\.(md|mdx|rst|txt|png|jpe?g|svg|gif)$/i, /(^|\/)(tests?|__tests__|spec|specs|testdata|fixtures?|e2e)\//i, /\.(test|spec)\.[a-z]+$/i, /(^|\/)(LICENSE|CHANGELOG|\.gitignore)/i];
-const RANK = {low: 0, normal: 1, medium: 2, high: 3};
-export function levelOf(path) {
-  if (HIGH.some(r => r.test(path))) return 'high';
-  if (MEDIUM.some(r => r.test(path))) return 'medium';
-  if (LOW.some(r => r.test(path))) return 'low';
-  return 'normal';
+const DEPS = /(^|\/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|go\.(mod|sum)|requirements.*\.txt|pyproject\.toml|poetry\.lock|Cargo\.(toml|lock)|Gemfile(\.lock)?|pom\.xml|build\.gradle|.*\.csproj|Directory\.Packages\.props)$/i;
+const LOW_PATHS = /(\.(md|txt|rst|png|jpe?g|gif|svg)$|(^|\/)(docs?|tests?|testdata|__tests__|spec|baselines?|examples?)\/|_test\.\w+$|\.test\.\w+$)/i;
+// gh trust tiers: high (risky paths), medium (dependencies and any other source code), low (docs and tests).
+// The gate needs a human for medium and high. For drawing, medium is split into "medium" (dependencies) and "code".
+const RANK = {low: 0, code: 1, medium: 2, high: 3};
+export function classifyPath(p) {
+  if (LOW_PATHS.test(p) && !/(^|\/)\.github\/workflows\//.test(p)) return {lvl: 'low', reason: 'docs or tests'};
+  for (const [rx, why] of HIGH_PATHS) if (rx.test(p)) return {lvl: 'high', reason: why};
+  if (DEPS.test(p)) return {lvl: 'medium', reason: 'dependencies'};
+  return {lvl: 'code', reason: 'source code'};
 }
-const reasonOf = lvl => lvl === 'high' ? 'High-risk path' : lvl === 'medium' ? 'Dependency change' : '';
+export const levelOf = p => classifyPath(p).lvl;
+function worst(files) {
+  let best = {lvl: 'low', reason: 'docs or tests', file: files[0]};
+  files.forEach(f => { const c = classifyPath(f); if (RANK[c.lvl] > RANK[best.lvl]) best = {...c, file: f}; });
+  return best;
+}
 
-/* ---------- who wrote it ---------- */
-const AI_RE = /copilot|claude|anthropic|cursor|devin|codex|openai|aider|sweep|gemini|jules|amazon-?q|codegen|factory-?droid|codeium|windsurf|tabnine/i;
-const AUTO_RE = /dependabot|renovate|github-actions|\[bot\]|-bot$/i;
+/* ---------- who wrote it: same as author_kind() in trust/risk.py ---------- */
+const AI_RE = /copilot|claude|codex|cursor|devin|openhands|sweep|jules|gemini|amazon q|aider/i;
+const AUTO_RE = /\[bot\]|dependabot|renovate|github-actions|mergify/i;
 const trailers = msg => [...String(msg || '').matchAll(/^co-authored-by:\s*(.+)$/gim)].map(m => m[1]);
+function agentName(s) {
+  if (/copilot/i.test(s)) return 'Copilot'; if (/claude/i.test(s)) return 'Claude'; if (/cursor/i.test(s)) return 'Cursor';
+  if (/devin/i.test(s)) return 'Devin'; if (/codex/i.test(s)) return 'Codex'; if (/gemini|jules/i.test(s)) return 'Gemini'; return 'AI agent';
+}
 function aiAgent(login, name, email, msg) {
-  for (const s of [login, name, email, ...trailers(msg)]) if (s && AI_RE.test(s)) {
-    if (/copilot/i.test(s)) return 'Copilot';
-    if (/claude|anthropic/i.test(s)) return 'Claude';
-    if (/cursor/i.test(s)) return 'Cursor';
-    if (/devin/i.test(s)) return 'Devin';
-    if (/codex|openai/i.test(s)) return 'Codex';
-    return 'AI agent';
-  }
+  const who = [name, email, login].filter(Boolean).join(' ');
+  if (AI_RE.test(who)) return agentName(who);            // ai-agent
+  if (AUTO_RE.test(who)) return null;                    // automation
+  const co = trailers(msg).join(' ');
+  if (AI_RE.test(co)) return agentName(co);              // ai-assisted
   return null;
 }
 
@@ -56,7 +62,7 @@ async function gql(token, query, variables, f = fetch) {
   const r = await f('https://api.github.com/graphql', {method: 'POST', headers: {Authorization: 'bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify({query, variables})});
   let j = {}; try { j = await r.json(); } catch {}
   if (r.status === 401) throw new Error('GitHub rejected the token. Check it was copied in full and has not expired.');
-  if (!r.ok || j.errors) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || j.message || ('GitHub returned ' + r.status));
+  if (!r.ok || (j.errors && !j.data)) throw new Error((j.errors && j.errors[0] && j.errors[0].message) || j.message || ('GitHub returned ' + r.status));
   return j.data;
 }
 async function rest(token, path, f = fetch) {
@@ -105,7 +111,7 @@ function pickPR(c, base) {
 const ROOTS = new Set(['src', 'lib', 'app', 'apps', 'pkg', 'packages', 'services', 'internal', 'cmd', 'source', 'modules', 'crates', 'libs']);
 function keyAt(path, d) {
   const parts = path.split('/');
-  if (parts.length === 1) return MEDIUM.some(r => r.test(path)) ? 'dependencies' : /^CODEOWNERS$/.test(path) ? 'CODEOWNERS' : 'root files';
+  if (parts.length === 1) return DEPS.test(path) ? 'dependencies' : /^CODEOWNERS$/.test(path) ? 'CODEOWNERS' : 'root files';
   const extra = ROOTS.has(parts[0]) || parts[0] === '.github' ? 1 : 0;
   return parts.slice(0, Math.min(d + extra, parts.length - 1)).join('/');
 }
@@ -137,11 +143,9 @@ export function buildModel(repo, base, commits, openPRs = [], isPrivate = false)
     const byKey = new Map();
     r.files.forEach(f => { const k = keyAt(f, depth); (byKey.get(k) || byKey.set(k, []).get(k)).push(f); });
     byKey.forEach((fs, k) => {
-      let lvl = 'low', file = fs[0];
-      fs.forEach(f => { const l = levelOf(f); if (RANK[l] > RANK[lvl]) { lvl = l; file = f; } });
-      const risk = lvl === 'high' || lvl === 'medium';
-      (groups.get(k) || groups.set(k, []).get(k)).push({ai: r.ai, auto: r.auto, author: r.author, pr: r.pr, url: r.url, sha: r.sha, file, risk, lvl,
-        reason: reasonOf(lvl), signed: risk ? r.signed : undefined, by: r.by, why: r.signed ? null : r.why});
+      const w = worst(fs), risk = w.lvl !== 'low';
+      (groups.get(k) || groups.set(k, []).get(k)).push({ai: r.ai, auto: r.auto, author: r.author, pr: r.pr, url: r.url, sha: r.sha, file: w.file, risk, lvl: w.lvl,
+        reason: w.reason, signed: risk ? r.signed : undefined, by: r.by, why: r.signed ? null : r.why});
     });
   });
   let list = [...groups.entries()].map(([path, floors]) => ({path, floors}));
@@ -151,20 +155,21 @@ export function buildModel(repo, base, commits, openPRs = [], isPrivate = false)
     list = list.slice(0, 14).concat(other);
   }
   list.forEach(b => {
-    const n = b.floors.length, risky = b.floors.filter(f => f.risk), high = risky.filter(f => f.lvl === 'high').length;
-    b.level = risky.length / n >= .25 ? (high >= risky.length / 2 ? 'high' : 'medium') : b.floors.filter(f => f.lvl === 'low').length / n > .6 ? 'low' : 'normal';
-    b.files = [...new Set(risky.map(f => f.file))].slice(0, 6);
+    const n = b.floors.length, share = l => b.floors.filter(f => f.lvl === l).length / n;
+    b.level = share('high') >= .25 ? 'high' : share('medium') >= .25 ? 'medium' : share('low') > .6 ? 'low' : 'normal';
+    b.files = [...new Set(b.floors.filter(f => f.lvl === 'high' || f.lvl === 'medium').map(f => f.file))].slice(0, 6);
+    if (!b.files.length) b.files = [...new Set(b.floors.map(f => f.file))].slice(0, 3);
     if (n > 45) { b.trimmed = n - 45; b.floors = b.floors.slice(-45); }
   });
   const byPath = new Map(list.map(b => [b.path, b]));
   const open = openPRs.slice(0, 10).map(p => {
     const files = p.files.nodes.map(f => f.path); if (!files.length) return null;
-    let lvl = 'low', file = files[0]; files.forEach(f => { const l = levelOf(f); if (RANK[l] > RANK[lvl]) { lvl = l; file = f; } });
+    const w = worst(files), file = w.file, lvl = w.lvl;
     const k = keyAt(file, depth), b = byPath.get(k) || byPath.get('other folders') || list[0];
     const a = p.author && p.author.login, last = p.commits.nodes[0] && p.commits.nodes[0].commit;
     const agent = aiAgent(a, last && last.author && last.author.name, last && last.author && last.author.email, last && last.message);
     const approvers = p.reviews.nodes.map(r => r.author && r.author.login).filter(x => x && x !== a);
-    return {pr: p.number, url: p.url, title: p.title, path: b.path, file, risk: lvl === 'high' || lvl === 'medium', reason: reasonOf(lvl), ai: !!agent,
+    return {pr: p.number, url: p.url, title: p.title, path: b.path, file, lvl, risk: lvl !== 'low', reason: w.reason, ai: !!agent,
       author: agent ? `${agent}${a && !AI_RE.test(a) ? ' with @' + a : ''}` : '@' + (a || 'unknown'), signed: approvers.length > 0, by: approvers.length ? '@' + approvers[0] : null};
   }).filter(Boolean);
   return {repo, mode: 'real', base, isPrivate, changes: rows.length, ai: rows.filter(r => r.ai).length, buildings: list, open};
@@ -189,7 +194,7 @@ export function sampleModel() {
     for (let i = 0; i < n; i++) {
       const isAI = rnd() < share, risk = level === 'high' || level === 'medium';
       floors.push({ai: isAI, author: isAI ? AI[Math.floor(rnd() * 3)] : PEOPLE[Math.floor(rnd() * 3)], pr: pr += 1 + Math.floor(rnd() * 6), risk, lvl: level,
-        file: risk ? files[Math.floor(rnd() * files.length)] : path, reason: reasonOf(level), signed: risk ? true : undefined, by: risk ? REV[Math.floor(rnd() * 4)] : null});
+        file: risk ? files[Math.floor(rnd() * files.length)] : path, reason: level === 'medium' ? 'dependencies' : 'High-risk path', signed: risk ? true : undefined, by: risk ? REV[Math.floor(rnd() * 4)] : null});
       changes++; if (isAI) ai++;
     }
     (MISSED[path] || []).forEach((why, k) => { const f = floors[n - 2 - k * 4]; f.signed = false; f.by = null; f.why = why; if (!k) { f.ai = true; f.author = 'Copilot'; } });
@@ -197,4 +202,4 @@ export function sampleModel() {
   });
   return {repo: 'acme/booking-api', mode: 'sample', changes, ai, buildings, open: []};
 }
-export {esc};
+export {esc, worst, aiAgent};
