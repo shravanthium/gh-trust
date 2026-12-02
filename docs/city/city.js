@@ -1,7 +1,7 @@
 // Repo City renderer: one repo as a voxel city. Original blocky characters, three.js.
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from './vendor/three.module.js';
+import {OrbitControls} from './vendor/OrbitControls.js';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 import {esc} from './data.js';
 
 export function start(model) {
