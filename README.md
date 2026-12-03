@@ -76,6 +76,19 @@ Other commands: `command: scan` (SOC 2 scorecard issue) and `command: provenance
 _SOC 2 mapping is indicative (AICPA TSC 2017), not an auditor's opinion._
 
 
+## Repo City: see who signed for the AI
+
+Your repository as a voxel city. Every folder is a building and every change is a floor. Glass floors were written with AI. A red flag marks every change that needed a human but has no approval from anyone other than its author, and a reviewer walks over and climbs to each one.
+
+![Repo City](copilot/repo-city/assets/preview.png)
+
+- **In the GitHub Copilot app:** a canvas that reads your repo through `gh` and lets you ask Copilot "which risky changes have no reviewer?" or "why is PR 42 blocked?" (including approvals that went stale after new pushes).
+  ```
+  copilot plugin marketplace add shravanthium/gh-trust
+  copilot plugin install repo-city@gh-trust
+  ```
+- **On the web:** [shravanthium.com/gh-trust/city](https://shravanthium.com/gh-trust/city/) scans any repo in your browser with a read-only token. Nothing is stored.
+
 ## Roadmap and contributing
 Why gh trust exists, what it will and won't become: [ROADMAP.md](ROADMAP.md). Rules for people and AI agents: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 

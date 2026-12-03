@@ -20,6 +20,12 @@ const B = order.map((b, i) => {
   return {...b, floors, i, r, c, x: (c - (COLS - 1) / 2) * LOT, z: (r - (ROWS - 1) / 2) * LOT, top: floors.length + 2, screened: false, open: 0};
 });
 const T = {changes: model.changes, ai: model.ai, risky: 0, signed: 0, open: 0};
+const LV = {low: 0, normal: 1, code: 1, medium: 2, high: 3};
+const changes = new Map(); // change key -> [{b, fl}]
+B.forEach(b => b.floors.forEach(fl => {fl.key = fl.sha ? 's' + fl.sha : fl.pr ? 'p' + fl.pr : 'f' + b.i + '-' + fl.n;
+  if (fl.risk) (changes.get(fl.key) || changes.set(fl.key, []).get(fl.key)).push({b, fl});}));
+changes.forEach(list => {let best = list[0]; list.forEach(x => {if (LV[x.fl.lvl] > LV[best.fl.lvl]) best = x;}); best.fl.primary = true;});
+const counted = new Set(), openKeys = new Set();
 
 /* ---------- scene ---------- */
 const renderer = new THREE.WebGLRenderer({antialias: true});
@@ -31,11 +37,12 @@ const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x141a33, 100, 240);
 {const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
  gr.addColorStop(0, '#0a0e22'); gr.addColorStop(.55, '#1d2350'); gr.addColorStop(.8, '#3b2d5c'); gr.addColorStop(1, '#6b3f55'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;}
-const small = innerWidth < 820, span = Math.max(COLS, ROWS + 1);
+const small = innerWidth < 820, tallest = Math.max(...B.map(b => b.top));
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, .5, 600);
-camera.position.set(span * (small ? 12.5 : 9.6), small ? 66 : 44, span * (small ? 19 : 13.2));
+{const d = Math.max((COLS * LOT + 20) * 1.05, (ROWS * LOT + 20) * 1.5, tallest * 2.3) * (small ? 1.5 : 1);
+ camera.position.set(d * .5, d * .46 + tallest * .25, d * .74);}
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 9, 0); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .47; controls.minDistance = 10; controls.maxDistance = 220;
+controls.target.set(0, Math.min(tallest, 34) * .32, 0); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .47; controls.minDistance = 10; controls.maxDistance = 220;
 controls.autoRotate = true; controls.autoRotateSpeed = .3;
 renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; const h = $('hint'); if (h) h.remove(); });
 scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x2a1f2e, .9));
@@ -203,11 +210,15 @@ sweep.position.y = 30; scene.add(sweep);
 let sweepT = -1, built = false;
 function screen(b, t) {
   b.screened = true; b.label.visible = true; let delay = .15;
-  b.floors.forEach(fl => {if (!fl.risk) return; T.risky++;
-    if (fl.signed && fl.lvl === 'code') {T.signed++; return;} // ordinary reviewed code: no band, keeps the city readable
+  b.floors.forEach(fl => {if (!fl.risk) return;
+    if (!counted.has(fl.key)) {counted.add(fl.key); T.risky++; if (fl.signed) T.signed++;}
+    if (fl.signed && fl.lvl === 'code') return; // ordinary reviewed code: no band, keeps the city readable
     const m = new THREE.Mesh(cornerGeo, fl.signed ? M.gold : M.red); m.position.set(b.x, fl.n + 1.5, b.z); m.castShadow = true; m.scale.y = .01; scene.add(m); fl.corner = m; fx.push({o: m, t: 0, dur: .35, grow: true});
-    if (fl.signed) T.signed++; else {T.open++; b.open++; fl.flag = addFlag(b, fl.n + 1.5); summon(b, fl, delay += .5);
-      event(`<b style="color:var(--red)">⚑ Flagged</b> · <span class="mono">${esc(fl.file)}</span> ${prRef(fl)}: ${esc(fl.why || '').toLowerCase()}`, 'bad');}});
+    if (fl.signed) return;
+    b.open++; if (!openKeys.has(fl.key)) {openKeys.add(fl.key); T.open++;}
+    if (fl.primary) {fl.flag = addFlag(b, fl.n + 1.5); summon(b, fl, delay += .5);
+      const n = changes.get(fl.key).length;
+      event(`<b style="color:var(--red)">⚑ Flagged</b> · <span class="mono">${esc(fl.file)}</span> ${prRef(fl)}: ${esc(fl.why || '').toLowerCase()}${n > 1 ? ` (touches ${n} folders)` : ''}`, 'bad');}});
   if (b.beacon) {b.beacon.g.visible = true; b.beacon.born = t; setBeacon(b);}
   updateStats();
 }
@@ -224,9 +235,9 @@ function addFloor(b, c, pr) {
   if (risky) {
     const signed = pr && pr.signed;
     const cm = new THREE.Mesh(cornerGeo, signed ? M.gold : M.red); cm.position.set(b.x, y, b.z); cm.scale.y = .01; scene.add(cm); fx.push({o: cm, t: 0, dur: .3, grow: true}); fl.corner = cm;
-    T.risky++;
+    fl.key = 'live' + fl.pr + '-' + n; fl.primary = true; changes.set(fl.key, [{b, fl}]); T.risky++;
     if (signed) {fl.signed = true; fl.by = pr.by; T.signed++; event(`Open ${prRef(fl)} on <span class="mono">${esc(fl.file)}</span> already approved by ${esc(pr.by)}`, 'ok');}
-    else {fl.why = pr ? 'Open pull request, not approved yet' : 'Waiting for a human reviewer'; T.open++; b.open++; fl.flag = addFlag(b, y); summon(b, fl, .2);
+    else {fl.why = pr ? 'Open pull request, not approved yet' : 'Waiting for a human reviewer'; T.open++; b.open++; openKeys.add(fl.key); fl.flag = addFlag(b, y); summon(b, fl, .2);
       event(`<b style="color:var(--red)">⚑ Gate blocked</b> · ${esc(fl.author)} ${pr ? 'has open' : 'opened'} ${prRef(fl)} on <span class="mono">${esc(fl.file)}</span>, needs a human`, 'bad');}
   }
   setBeacon(b); updateStats();
@@ -288,8 +299,10 @@ renderer.domElement.addEventListener('pointerdown', () => {if (follow) stopFollo
 const tmpV = new THREE.Vector3();
 function grow(c, dt) {c.k = Math.min(1, c.k + dt * 2.5); c.g.scale.setScalar(1.7 * (c.k < 1 ? Math.sin(c.k * Math.PI / 2) * 1.08 : 1)); return c.k >= 1;}
 function sign(c, p) {const {b, fl} = c.job; c.done = true; c.glass.visible = false; c.armR.rotation.x = -2.8;
-  fl.signed = true; fl.by = c.name; fl.sim = REAL; fl.corner.material = M.gold; if (fl.flag) dropFlag(fl.flag);
-  b.open--; T.open--; T.signed++; setBeacon(b); updateStats();
+  (changes.get(fl.key) || [{b, fl}]).forEach(({b: bb, fl: f}) => {if (f.signed !== false && !(f === fl && f.signed === undefined)) return;
+    f.signed = true; f.by = c.name; f.sim = REAL; if (f.corner) f.corner.material = M.gold; if (f.flag) dropFlag(f.flag);
+    if (bb.screened || f.live) {bb.open = Math.max(0, bb.open - 1); setBeacon(bb);}});
+  T.open = Math.max(0, T.open - 1); T.signed++; openKeys.delete(fl.key); updateStats();
   beam(new THREE.Vector3(p.x - .7, p.y + 3.3, p.z - .3), new THREE.Vector3(b.x, fl.corner.position.y, b.z + 2));
   sprite('✓', '#e3b341', new THREE.Vector3(b.x, fl.corner.position.y + 1.6, b.z + 2.6));
   event(`<b style="color:var(--gold)">✓ ${c.name}</b> ${fl.live ? 'approved' : 'signed off'} ${prRef(fl)} on <span class="mono">${esc(fl.file)}</span>`, 'ok');

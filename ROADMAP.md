@@ -34,11 +34,12 @@ If the answer is no, it is out of scope (label `out-of-scope`), however useful i
 
 ### v3: Reach
 - One-click org rollout with rulesets and required workflows
-- Ask in Copilot Chat why a PR is blocked
+- ~~Ask in Copilot Chat why a PR is blocked~~ shipped in v1.1.0 as the Repo City canvas (`why_blocked`)
 - GitHub App distribution
 
 ## Not doing
 - A full compliance platform (policy management, vendor risk, HR onboarding)
 - Generic security scanning (CodeQL, Scorecard and Dependabot already do this; link to them)
 - A separate dashboard: everything stays in GitHub's own UI
+  (Repo City lives inside GitHub Pages and the Copilot app and only shows evidence GitHub already holds; no decisions are made there)
 - Questionnaire automation as a headline feature

@@ -10,7 +10,17 @@
   "homepage": "https://shravanthium.com/gh-trust/",
   "repository": "https://github.com/shravanthium/gh-trust",
   "license": "MIT",
-  "keywords": ["canvas", "provenance", "ai-governance", "code-review", "compliance", "soc2", "visualization", "gh-trust"],
+  "keywords": [
+    "canvas",
+    "copilot-extension",
+    "provenance",
+    "ai-governance",
+    "code-review",
+    "compliance",
+    "soc2",
+    "visualization",
+    "gh-trust"
+  ],
   "extensions": {
     "com.github.copilot": {
       "logo": "assets/preview.png"
