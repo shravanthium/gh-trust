@@ -66,6 +66,8 @@ jobs:
           copilot-token: ${{ secrets.COPILOT_GITHUB_TOKEN }}   # optional: review with Copilot Fusion
 ```
 Then make `gh-trust/risk-gate` a required status check in branch protection. Without `copilot-token`, reviews use GitHub Models.
+An approval counts only when its reviewed commit matches the current PR head. A stale approval, missing commit ID, or later decisive non-approval does not satisfy the human gate. The same rule is used in CLI provenance reports.
+
 Other commands: `command: scan` (SOC 2 scorecard issue) and `command: provenance`. Outputs: `tier`, `allowed`.
 
 ## Continuous use in a repo

@@ -15,6 +15,7 @@ import re
 
 from . import ghapi, llm
 from .risk import DIFF_SIGNALS, author_kind, classify
+from .reviews import fetch_reviews, independent_approvers
 
 CONTEXT = "gh-trust/risk-gate"
 MARKER = "<!-- gh-trust-gate -->"
@@ -33,7 +34,7 @@ def fetch(repo, pr):
     if s != 200:
         raise SystemExit(f"Cannot read PR #{pr} in {repo} (HTTP {s}).")
     _, files = ghapi.api(f"repos/{repo}/pulls/{pr}/files?per_page=100")
-    _, reviews = ghapi.api(f"repos/{repo}/pulls/{pr}/reviews?per_page=100")
+    _, reviews = fetch_reviews(repo, pr)
     _, commits = ghapi.api(f"repos/{repo}/pulls/{pr}/commits?per_page=100")
     p["_coauthors"] = " ".join((c.get("commit") or {}).get("message", "") for c in commits or []
                                if "co-authored-by" in (c.get("commit") or {}).get("message", "").lower())
@@ -80,14 +81,13 @@ def decide(p, files, reviews, engine):
     paths = [f["filename"] for f in files]
     tier, reasons = classify(paths, [f.get("patch") for f in files], p.get("additions", 0) + p.get("deletions", 0))
     review, model = fusion_review(engine, tier, p, files, reasons)
-    approvers = sorted({(r.get("user") or {}).get("login") for r in reviews
-                        if r.get("state") == "APPROVED" and (r.get("user") or {}).get("type") == "User"} - {login, None})
+    approvers = independent_approvers(p, reviews)
     need = NEEDS_HUMAN[tier]
     blockers = []
     if review.get("verdict") == "concerns" and tier != "low":
         blockers.append(f"review raised {len(review.get('findings') or [])} finding(s)")
     if len(approvers) < need:
-        blockers.append(f"needs {need} independent human approval")
+        blockers.append(f"needs {need} independent human approval for the current head")
     return {"repo": None, "pr": p["number"], "title": p.get("title"), "author": login, "author_kind": kind,
             "head_sha": (p.get("head") or {}).get("sha"), "tier": tier, "reasons": reasons,
             "review": review, "review_model": model, "approvers": approvers,

@@ -14,6 +14,7 @@ import subprocess
 
 from . import ghapi
 from .risk import author_kind, classify
+from .reviews import fetch_reviews, independent_approvers
 
 CACHE = os.path.expanduser("~/.cache/gh-trust")
 ICON = {"ai-agent": "🤖", "ai-assisted": "🧑‍💻🤖", "automation": "⚙️", "human": "👤"}
@@ -60,12 +61,10 @@ def check_review(repo, pr):
     if s != 200 or not isinstance(p, dict):
         return "not-checked", [], None
     author = (p.get("user") or {}).get("login")
-    s, reviews = ghapi.api(f"repos/{repo}/pulls/{pr}/reviews?per_page=100")
-    if s != 200:
+    ok, reviews = fetch_reviews(repo, pr)
+    if not ok or not (p.get("head") or {}).get("sha") or not author:
         return "not-checked", [], author
-    approvers = sorted({(r.get("user") or {}).get("login") for r in reviews or []
-                        if r.get("state") == "APPROVED" and (r.get("user") or {}).get("type") == "User"}
-                       - {author, None})
+    approvers = independent_approvers(p, reviews)
     return ("approved" if approvers else "not-approved"), approvers, author
 
 
